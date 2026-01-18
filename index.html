@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laporan Kas Curing2 Grup C</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f6f8; margin:0; padding:16px; }
+    h2 { margin-top:0 }
+    .header {
+      background: linear-gradient(90deg, #0d6efd, #ffc107);
+      color:#fff;
+      padding:16px;
+      text-align:center;
+      border-radius:12px;
+      font-size:20px;
+      font-weight:bold;
+      margin-bottom:16px;
+    }
+    .card { background:#fff; padding:16px; border-radius:12px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,.08)}
+    label { display:block; margin-top:10px; font-weight:bold }
+    input, select { width:100%; padding:8px; margin-top:4px }
+    button { margin-top:10px; padding:8px 12px; font-size:14px; border-radius:6px }
+    table { width:100%; border-collapse:collapse; margin-top:10px }
+    th, td { border:1px solid #ddd; padding:8px; text-align:center }
+    th { background:#eee }
+    .masuk { color:green; font-weight:bold }
+    .keluar { color:red; font-weight:bold }
+    .hidden { display:none }
+    .btn-edit { background:#0d6efd; color:#fff }
+    .btn-hapus { background:#dc3545; color:#fff }
+  </style>
+</head>
+<body onload="initApp()"><div class="header">LAPORAN KAS CURING2 GRUP C</div><!-- LOGIN ADMIN (PALING ATAS, FIX CLICK) --><div class="card" id="loginBox">
+  <h2>Login Admin</h2>
+  <label>Password Admin</label>
+  <input type="password" id="adminPass" placeholder="Masukkan password">
+  <button type="button" onclick="loginAdmin()">Login</button>
+</div><!-- FORM ADMIN --><div class="card hidden" id="adminForm">
+  <h2>Input / Edit Transaksi</h2>
+  <input type="hidden" id="editIndex"><label>Tanggal</label> <input type="date" id="tanggal">
+
+<label>Jenis</label> <select id="jenis"> <option value="Masuk">Pemasukan (Kas Member)</option> <option value="Keluar">Pengeluaran (Admin)</option> </select>
+
+<label>Nama Member</label> <select id="member"></select>
+
+<label>Keterangan</label> <input type="text" id="keterangan">
+
+<label>Jumlah (Rp)</label> <input type="number" id="jumlah">
+
+<button onclick="simpanTransaksi()">Simpan</button> <button onclick="resetForm()">Batal</button> <button onclick="logoutAdmin()" style="background:#ddd">Logout</button>
+
+</div><!-- VIEW ONLY --><div class="card">
+  <h2>Rekap Bulanan (View Only)</h2>
+  <label>Pilih Bulan</label>
+  <select id="filterBulan" onchange="render()"></select>
+  <small style="color:#666">* Pilihan bulan muncul otomatis setelah ada data transaksi</small>
+</div><!-- DATA --><div class="card">
+  <h2>Data Transaksi</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Tanggal</th>
+        <th>Jenis</th>
+        <th>Nama</th>
+        <th>Ket</th>
+        <th>Jumlah</th>
+        <th>Aksi</th>
+      </tr>
+    </thead>
+    <tbody id="tabelData"></tbody>
+  </table>
+</div><!-- STATUS --><div class="card">
+  <h2>Status Pembayaran Member</h2>
+  <ul id="statusMember"></ul>
+</div><!-- RINGKASAN --><div class="card">
+  <h2>Ringkasan</h2>
+  <p>Total Masuk: <strong id="totalMasuk"></strong></p>
+  <p>Total Keluar: <strong id="totalKeluar"></strong></p>
+  <p>Saldo: <strong id="saldo"></strong></p>
+</div><script>
+const ADMIN_PASSWORD = 'admin123';
+const members = ['Ade Hilman','Sutanto','Joko P','Suyatno','Dwi Diva','Zaenal A','Syarifudin','Wahyudi','Afif','Zuhri','Effendi','Susilo A','Slamet R','Aji Joko','A.Febri','Kuswanto','Adhi M'];
+let transaksi = JSON.parse(localStorage.getItem('transaksi')) || [];
+
+function initApp(){
+  const mSel = document.getElementById('member');
+  mSel.innerHTML = '<option value="">-- ADMIN / UMUM --</option>';
+  members.forEach(m=>mSel.innerHTML+=`<option value="${m}">${m}</option>`);
+  initBulan();
+  render();
+  if(localStorage.getItem('isAdmin')==='true') showAdmin();
+}
+
+function loginAdmin(){
+  const pass = document.getElementById('adminPass').value;
+  if(pass === ADMIN_PASSWORD){
+    localStorage.setItem('isAdmin','true');
+    showAdmin();
+  } else {
+    alert('Password salah');
+  }
+}
+
+function logoutAdmin(){ localStorage.removeItem('isAdmin'); location.reload(); }
+function showAdmin(){ document.getElementById('loginBox').style.display='none'; document.getElementById('adminForm').classList.remove('hidden'); }
+
+function simpanTransaksi(){
+  const idx = editIndex.value;
+  const data = { tanggal:tanggal.value, jenis:jenis.value, member:member.value||null, inputBy:member.value||'ADMIN', ket:keterangan.value, jumlah:Number(jumlah.value)};
+  if(!data.tanggal||!data.jumlah) return alert('Lengkapi data');
+  if(data.jenis==='Masuk'&&!data.member) return alert('Kas masuk wajib pilih member');
+  if(idx==='') transaksi.push(data); else transaksi[idx]=data;
+  localStorage.setItem('transaksi',JSON.stringify(transaksi)); resetForm(); render();
+}
+
+function editTransaksi(i){ const t=transaksi[i]; editIndex.value=i; tanggal.value=t.tanggal; jenis.value=t.jenis; member.value=t.member||''; keterangan.value=t.ket; jumlah.value=t.jumlah; window.scrollTo(0,0); }
+function hapusTransaksi(i){ if(confirm('Hapus transaksi ini?')){ transaksi.splice(i,1); localStorage.setItem('transaksi',JSON.stringify(transaksi)); render(); }}
+function resetForm(){ editIndex.value=''; tanggal.value=''; keterangan.value=''; jumlah.value=''; member.value=''; }
+
+function render(){
+  initBulan();
+  const filter=document.getElementById('filterBulan').value||'';
+  const tbody=document.getElementById('tabelData'); tbody.innerHTML='';
+  let masuk=0, keluar=0;
+  transaksi.filter(t=>!filter||t.tanggal.startsWith(filter)).forEach((t,i)=>{
+    if(t.jenis==='Masuk') masuk+=t.jumlah; else keluar+=t.jumlah;
+    tbody.innerHTML+=`<tr><td>${t.tanggal}</td><td class="${t.jenis==='Masuk'?'masuk':'keluar'}">${t.jenis}</td><td>${t.inputBy}</td><td>${t.ket}</td><td>Rp ${t.jumlah.toLocaleString('id-ID')}</td><td>${localStorage.getItem('isAdmin')==='true'?`<button class='btn-edit' onclick='editTransaksi(${i})'>Edit</button> <button class='btn-hapus' onclick='hapusTransaksi(${i})'>Hapus</button>`:'-'}</td></tr>`;
+  });
+  totalMasuk.innerText='Rp '+masuk.toLocaleString('id-ID'); totalKeluar.innerText='Rp '+keluar.toLocaleString('id-ID'); saldo.innerText='Rp '+(masuk-keluar).toLocaleString('id-ID');
+  statusMember.innerHTML=''; members.forEach(m=>{ const ok=transaksi.some(t=>t.jenis==='Masuk'&&t.member===m&&(!filter||t.tanggal.startsWith(filter))); statusMember.innerHTML+=`<li>${m} : ${ok?'✅ Sudah bayar':'❌ Belum bayar'}</li>`; });
+}
+
+function initBulan(){ const sel=document.getElementById('filterBulan'); sel.innerHTML='<option value="">Semua Bulan</option>'; const set=new Set(); transaksi.forEach(t=>{ if(t.tanggal) set.add(t.tanggal.substring(0,7)); }); Array.from(set).sort().forEach(b=>sel.innerHTML+=`<option value="${b}">${b}</option>`); }
+</script></body>
+</html>
